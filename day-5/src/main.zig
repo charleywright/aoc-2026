@@ -8,11 +8,17 @@ pub fn main() !void {
     const input = "[*8] [8] [oct] [/2] [*9] [1->9] [0->9] [bksp] [2]";
     const input_buttons = try parse_buttons(alloc, input);
 
-    const before = Timestamp.now(io.io(), .boot);
+    var before = Timestamp.now(io.io(), .boot);
     const input_sum = try button_combos_sum(alloc, input_buttons);
-    const after = Timestamp.now(io.io(), .boot);
-    const elapsed = before.durationTo(after);
+    var after = Timestamp.now(io.io(), .boot);
+    var elapsed = before.durationTo(after);
     std.debug.print("sum: {} in {f}\n", .{ input_sum, elapsed.raw });
+
+    before = .now(io.io(), .boot);
+    const input_sum2 = try button_combos_sum2(alloc, input_buttons);
+    after = .now(io.io(), .boot);
+    elapsed = before.durationTo(after);
+    std.debug.print("sum2 {} in {f}\n", .{ input_sum2, elapsed.raw });
 }
 
 const button_type = enum {
@@ -145,6 +151,33 @@ fn button_combos_sum(alloc: std.mem.Allocator, buttons: []const button) !usize {
     }
 
     return final_sum;
+}
+
+fn button_combos_sum2(alloc: std.mem.Allocator, buttons: []const button) !usize {
+    var seen_sums = try std.ArrayList(usize).initCapacity(alloc, 16384);
+    defer seen_sums.deinit(alloc);
+    return try button_combos_sum2_step(alloc, &seen_sums, buttons, 0);
+}
+
+fn button_combos_sum2_step(alloc: std.mem.Allocator, seen_sums: *std.ArrayList(usize), buttons: []const button, initial: usize) !usize {
+    var total_sum: usize = 0;
+    for (buttons) |btn| {
+        const sum = btn.press(initial);
+        if (sum >= 10_000) continue;
+
+        var seen = false;
+        for (seen_sums.items) |seen_val| {
+            if (seen_val == sum) {
+                seen = true;
+                break;
+            }
+        }
+        if (seen) continue;
+        try seen_sums.append(alloc, sum);
+        total_sum += sum;
+        total_sum += try button_combos_sum2_step(alloc, seen_sums, buttons, sum);
+    }
+    return total_sum;
 }
 
 test "parser" {
