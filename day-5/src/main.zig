@@ -154,26 +154,18 @@ fn button_combos_sum(alloc: std.mem.Allocator, buttons: []const button) !usize {
 }
 
 fn button_combos_sum2(alloc: std.mem.Allocator, buttons: []const button) !usize {
-    var seen_sums = try std.ArrayList(usize).initCapacity(alloc, 16384);
-    defer seen_sums.deinit(alloc);
+    var seen_sums: [10_000]bool = undefined;
+    @memset(std.mem.sliceAsBytes(&seen_sums), 0);
     return try button_combos_sum2_step(alloc, &seen_sums, buttons, 0);
 }
 
-fn button_combos_sum2_step(alloc: std.mem.Allocator, seen_sums: *std.ArrayList(usize), buttons: []const button, initial: usize) !usize {
+fn button_combos_sum2_step(alloc: std.mem.Allocator, seen_sums: *[10_000]bool, buttons: []const button, initial: usize) !usize {
     var total_sum: usize = 0;
     for (buttons) |btn| {
         const sum = btn.press(initial);
         if (sum >= 10_000) continue;
-
-        var seen = false;
-        for (seen_sums.items) |seen_val| {
-            if (seen_val == sum) {
-                seen = true;
-                break;
-            }
-        }
-        if (seen) continue;
-        try seen_sums.append(alloc, sum);
+        if (seen_sums[sum]) continue;
+        seen_sums[sum] = true;
         total_sum += sum;
         total_sum += try button_combos_sum2_step(alloc, seen_sums, buttons, sum);
     }
